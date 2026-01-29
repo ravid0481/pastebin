@@ -7,8 +7,9 @@ export type Paste = {
 };
 
 /**
- * Destructive fetch (used by API)
- * - Decrements remaining_views
+ * API use ONLY
+ * - checks TTL
+ * - decrements remaining views
  */
 export async function fetchPaste(
   id: string,
@@ -16,53 +17,40 @@ export async function fetchPaste(
 ): Promise<Paste | null> {
   const key = `paste:${id}`;
 
-  const result = await redis.eval(
-    `
-    local data = redis.call("HGETALL", KEYS[1])
-    if (#data == 0) then return 0 end
-
-    local map = {}
-    for i = 1, #data, 2 do
-      map[data[i]] = data[i+1]
-    end
-
-    local now = tonumber(ARGV[1])
-
-    if map["expires_at_ms"] ~= false and tonumber(map["expires_at_ms"]) <= now then
-      return 0
-    end
-
-    if map["remaining_views"] ~= false then
-      local rv = tonumber(map["remaining_views"])
-      if rv <= 0 then return 0 end
-      redis.call("HINCRBY", KEYS[1], "remaining_views", -1)
-    end
-
-    return 1
-  `,
-    [key],
-    [nowMs.toString()]
-  );
-
-  if (result !== 1) return null;
-
   const data = await redis.hgetall<Record<string, string>>(key);
   if (!data || !data.content) return null;
+
+  // TTL check
+  if (data.expires_at_ms) {
+    const exp = Number(data.expires_at_ms);
+    if (!isNaN(exp) && exp <= nowMs) {
+      return null;
+    }
+  }
+
+  // View count check + decrement
+  let remainingViews: number | null = null;
+
+  if (data.remaining_views) {
+    const rv = Number(data.remaining_views);
+    if (!isNaN(rv)) {
+      if (rv <= 0) return null;
+      remainingViews = rv - 1;
+      await redis.hincrby(key, "remaining_views", -1);
+    }
+  }
 
   return {
     content: data.content,
     expires_at_ms: data.expires_at_ms
       ? Number(data.expires_at_ms)
       : null,
-    remaining_views: data.remaining_views
-      ? Number(data.remaining_views)
-      : null,
+    remaining_views: remainingViews,
   };
 }
 
 /**
- * Read-only fetch (used by HTML page)
- * - DOES NOT decrement views
+ * HTML page use ONLY (read-only)
  */
 export async function getPasteReadonly(id: string) {
   const key = `paste:${id}`;
@@ -70,20 +58,18 @@ export async function getPasteReadonly(id: string) {
 
   if (!data || !data.content) return null;
 
-  // TTL check
-  if (
-    data.expires_at_ms &&
-    Number(data.expires_at_ms) <= Date.now()
-  ) {
-    return null;
+  if (data.expires_at_ms) {
+    const exp = Number(data.expires_at_ms);
+    if (!isNaN(exp) && exp <= Date.now()) {
+      return null;
+    }
   }
 
-  // View limit check (do NOT decrement)
-  if (
-    data.remaining_views &&
-    Number(data.remaining_views) <= 0
-  ) {
-    return null;
+  if (data.remaining_views) {
+    const rv = Number(data.remaining_views);
+    if (!isNaN(rv) && rv <= 0) {
+      return null;
+    }
   }
 
   return {

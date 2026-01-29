@@ -1,4 +1,4 @@
-import { getPasteReadonly } from "@/lib/pasteService";
+import { getPasteReadonly } from "../../../lib/pasteService";
 import { notFound } from "next/navigation";
 
 export default async function PastePage({
@@ -6,7 +6,7 @@ export default async function PastePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  // ✅ Unwrap params (THIS fixes the error)
+  // ✅ unwrap params
   const { id } = await params;
 
   const paste = await getPasteReadonly(id);
@@ -17,7 +17,6 @@ export default async function PastePage({
 
   return (
     <main style={{ padding: "1rem" }}>
-      <h1>Paste</h1>
       <pre style={{ whiteSpace: "pre-wrap" }}>
         {paste.content}
       </pre>

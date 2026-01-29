@@ -13,6 +13,11 @@ export default function HomePage() {
     setError(null);
     setUrl(null);
 
+    if (!content.trim()) {
+      setError("Content is required");
+      return;
+    }
+
     const body: any = { content };
 
     if (ttl) body.ttl_seconds = Number(ttl);
@@ -45,12 +50,12 @@ export default function HomePage() {
       <textarea
         rows={10}
         style={{ width: "100%", marginBottom: "1rem" }}
+        placeholder="Enter your paste here..."
         value={content}
         onChange={(e) => setContent(e.target.value)}
-        placeholder="Paste content"
       />
 
-      <div style={{ marginBottom: "1rem" }}>
+      <div style={{ marginBottom: "0.5rem" }}>
         <label>
           TTL (seconds, optional):{" "}
           <input
