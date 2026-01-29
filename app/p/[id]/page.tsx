@@ -6,7 +6,7 @@ export default async function PastePage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  // ✅ unwrap params
+  
   const { id } = await params;
 
   const paste = await getPasteReadonly(id);

@@ -6,11 +6,7 @@ export type Paste = {
   remaining_views: number | null;
 };
 
-/**
- * API use ONLY
- * - checks TTL
- * - decrements remaining views
- */
+
 export async function fetchPaste(
   id: string,
   nowMs: number
@@ -20,7 +16,7 @@ export async function fetchPaste(
   const data = await redis.hgetall<Record<string, string>>(key);
   if (!data || !data.content) return null;
 
-  // TTL check
+ 
   if (data.expires_at_ms) {
     const exp = Number(data.expires_at_ms);
     if (!isNaN(exp) && exp <= nowMs) {
@@ -28,7 +24,7 @@ export async function fetchPaste(
     }
   }
 
-  // View count check + decrement
+
   let remainingViews: number | null = null;
 
   if (data.remaining_views) {
@@ -49,9 +45,7 @@ export async function fetchPaste(
   };
 }
 
-/**
- * HTML page use ONLY (read-only)
- */
+
 export async function getPasteReadonly(id: string) {
   const key = `paste:${id}`;
   const data = await redis.hgetall<Record<string, string>>(key);
