@@ -1,66 +1,101 @@
-import Image from "next/image";
-import styles from "./page.module.css";
+"use client";
 
-export default function Home() {
+import { useState } from "react";
+
+export default function HomePage() {
+  const [content, setContent] = useState("");
+  const [ttl, setTtl] = useState("");
+  const [maxViews, setMaxViews] = useState("");
+  const [url, setUrl] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function createPaste() {
+    setError(null);
+    setUrl(null);
+
+    const body: any = { content };
+
+    if (ttl) body.ttl_seconds = Number(ttl);
+    if (maxViews) body.max_views = Number(maxViews);
+
+    const res = await fetch("/api/pastes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+
+    const data = await res.json();
+
+    if (!res.ok) {
+      setError(data.error || "Failed to create paste");
+      return;
+    }
+
+    const fullUrl = data.url.startsWith("http")
+      ? data.url
+      : `${window.location.origin}${data.url}`;
+
+    setUrl(fullUrl);
+  }
+
   return (
-    <div className={styles.page}>
-      <main className={styles.main}>
-        <Image
-          className={styles.logo}
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className={styles.intro}>
-          <h1>To get started, edit the page.tsx file.</h1>
-          <p>
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className={styles.ctas}>
-          <a
-            className={styles.primary}
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+    <main style={{ padding: "1rem", maxWidth: "800px", margin: "0 auto" }}>
+      <h1>Pastebin Lite</h1>
+
+      <textarea
+        rows={10}
+        style={{ width: "100%", marginBottom: "1rem" }}
+        value={content}
+        onChange={(e) => setContent(e.target.value)}
+        placeholder="Paste content"
+      />
+
+      <div style={{ marginBottom: "1rem" }}>
+        <label>
+          TTL (seconds, optional):{" "}
+          <input
+            type="number"
+            min="1"
+            value={ttl}
+            onChange={(e) => setTtl(e.target.value)}
+          />
+        </label>
+      </div>
+
+      <div style={{ marginBottom: "1rem" }}>
+        <label>
+          Max views (optional):{" "}
+          <input
+            type="number"
+            min="1"
+            value={maxViews}
+            onChange={(e) => setMaxViews(e.target.value)}
+          />
+        </label>
+      </div>
+
+      <button onClick={createPaste}>Create Paste</button>
+
+      {error && <p style={{ color: "red" }}>{error}</p>}
+
+      {url && (
+        <p>
+          URL:{" "}
+          <button
+            onClick={() => (window.location.href = url)}
+            style={{
+              background: "none",
+              border: "none",
+              color: "blue",
+              textDecoration: "underline",
+              cursor: "pointer",
+              padding: 0,
+            }}
           >
-            <Image
-              className={styles.logo}
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className={styles.secondary}
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            {url}
+          </button>
+        </p>
+      )}
+    </main>
   );
 }
